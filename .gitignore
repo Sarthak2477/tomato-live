@@ -1,0 +1,65 @@
+# Dependencies
+/node_modules/
+/.pnp/
+.pnp.*
+/.pnpm-store/
+
+# Build output and generated files
+/dist/
+/build/
+/coverage/
+/generated/prisma/
+*.tsbuildinfo
+
+# Environment files (keep example templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and diagnostic output
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Runtime and temporary data
+pids/
+*.pid
+*.seed
+*.pid.lock
+.temp/
+.tmp/
+.cache/
+
+# Prisma local development state
+/prisma/*.db
+/prisma/*.db-journal
+
+# OS
+.DS_Store
+
+# Test output
+/.nyc_output/
+/test-results/
+/playwright-report/
+
+# IDEs and editors
+.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
