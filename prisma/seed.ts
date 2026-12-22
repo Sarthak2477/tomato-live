@@ -22,7 +22,7 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  await prisma.user.upsert({
+  const admin = await prisma.user.upsert({
     where: { email },
     update: {
       passwordHash,
@@ -35,9 +35,12 @@ async function main() {
     },
   });
 
-  console.log('Admin seeded successfully');
+  console.log(`Admin seeded successfully with role ${admin.role}`);
 }
 
 main()
-  .catch(console.error)
+  .catch((error: unknown) => {
+    console.error('Admin seed failed:', error);
+    process.exitCode = 1;
+  })
   .finally(() => prisma.$disconnect());

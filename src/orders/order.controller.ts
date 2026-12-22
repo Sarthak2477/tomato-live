@@ -12,14 +12,12 @@ import {
 import { OrdersService } from './order.service.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
-import { OrderStatus } from '../generated/prisma/client.js';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 
 @Controller('orders')
 @UseGuards(JwtAuthGuard)
 export class OrdersController {
-  constructor(
-    private readonly ordersService: OrdersService,
-  ) {}
+  constructor(private readonly ordersService: OrdersService) {}
 
   @Post()
   create(
@@ -27,31 +25,20 @@ export class OrdersController {
     @Body() dto: CreateOrderDto,
     @Req() req: any,
   ) {
-    return this.ordersService.createOrder(
-      req.user.sub,
-      key,
-      dto,
-    );
+    return this.ordersService.createOrder(req.user.sub, key, dto);
   }
 
   @Get(':id')
-  getOrder(
-    @Param('id') id: string,
-    @Req() req: any,
-  ) {
+  getOrder(@Param('id') id: string, @Req() req: any) {
     return this.ordersService.getOrder(id, req.user);
   }
 
   @Post(':id/status')
   updateStatus(
     @Param('id') id: string,
-    @Body('status') status: OrderStatus,
+    @Body() dto: UpdateOrderStatusDto,
     @Req() req: any,
   ) {
-    return this.ordersService.updateStatus(
-      id,
-      status,
-      req.user.sub,
-    );
+    return this.ordersService.updateStatus(id, dto.status, req.user);
   }
 }

@@ -1,16 +1,27 @@
-require('dotenv').config();
+import { config } from 'dotenv';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../generated/prisma/client.js';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const { PrismaClient } = require('@prisma/client');
+config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
-const prisma = new PrismaClient();
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error('DATABASE_URL must be set in the project root .env file');
+}
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+});
 
 const BASE_URL = 'http://localhost:3000/api';
 
 const CUSTOMER_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhYjA3ZWRmMS0xYTQwLTQxMDctYjA3Ny0zNDk4ZDhkN2Y1NjIiLCJyb2xlIjoiQ1VTVE9NRVIiLCJpYXQiOjE3OTc5Mjc3MzgsImV4cCI6MTc5ODAxNDEzOH0.A2-q_dRXnlb_OxC5hWDO0sRV46MgJaOQUGZcPYb7zpI';
-const RESTAURANT_TOKEN = process.env.RESTAURANT_JWT;
+const RESTAURANT_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmOTFhNTlkZS1lNDNkLTRmYWMtYTI5OS04ZmM5MzgzNzE5MjUiLCJyb2xlIjoiUkVTVEFVUkFOVCIsImlhdCI6MTc5NzkzMzQ0NiwiZXhwIjoxNzk4MDE5ODQ2fQ.rVs9vegb_g72ehKXmqk_AqtZGJ5z1mvqTQuGqgPS2JE';
 
-const RESTAURANT_ID = process.env.RESTAURANT_ID;
-const PRODUCT_ID = process.env.PRODUCT_ID;
+const RESTAURANT_ID = '3b6dd8f7-49b2-48f6-9ad2-48905ca2987b';
+const PRODUCT_ID = '21c8823a-7497-4337-8218-7df01f32e78d';
 
 const TEST_RUN = `phase2-${Date.now()}`;
 
@@ -413,7 +424,7 @@ async function main() {
     !PRODUCT_ID
   ) {
     throw new Error(
-      'Missing environment variables. Check .env file.',
+      'Set CUSTOMER_JWT, RESTAURANT_JWT, RESTAURANT_ID, and PRODUCT_ID in the project root .env file.',
     );
   }
 
