@@ -1,126 +1,316 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Tomato Live
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Tomato Live is a NestJS backend for a food delivery platform. It provides authentication, role-based access, order lifecycle management, payments, rider dispatch, tracking, evaluation, and an audit trail.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Tech stack
 
-## Description
+- NestJS 12 and TypeScript
+- PostgreSQL 17 with Prisma 7
+- Redis 7 and BullMQ-ready infrastructure
+- JWT authentication and Passport
+- Vitest for unit and end-to-end tests
+- Swagger at `/docs`
+- Docker Compose for local PostgreSQL and Redis
+- NestJS Observe for optional application telemetry
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Requirements
 
-## Project setup
+- Node.js 24 or newer
+- pnpm (the repository is a pnpm workspace)
+- Docker Desktop or another Docker Compose implementation
 
-```bash
-$ pnpm install
+## Local setup
+
+### 1. Start PostgreSQL and Redis
+
+```powershell
+docker compose up -d
 ```
 
-## Compile and run the project
+This starts:
 
-```bash
-# development
-$ pnpm run start
+| Service | Connection | Docker container |
+| --- | --- | --- |
+| PostgreSQL | `localhost:5432` | `tomato-postgres` |
+| Redis | `localhost:6379` | `tomato-redis` |
 
-# watch mode
-$ pnpm run start:dev
+PostgreSQL credentials from `docker-compose.yml`:
 
-# production mode
-$ pnpm run start:prod
+- Database: `tomato_live`
+- User: `tomato`
+- Password: `tomato_dev`
+
+To stop the services:
+
+```powershell
+docker compose down
 ```
 
-## Run tests
+Add `-v` to remove the PostgreSQL and Redis volumes as well:
 
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+```powershell
+docker compose down -v
 ```
 
-## Deployment
+### 2. Configure environment variables
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Create `.env` in the project root:
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+```dotenv
+DATABASE_URL="postgresql://tomato:tomato_dev@localhost:5432/tomato_live?schema=public"
+JWT_SECRET="replace-with-a-long-random-secret"
+PORT=3000
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+# Optional: used by prisma/seed.ts
+ADMIN_EMAIL="admin@example.com"
+ADMIN_PASSWORD="change-this-admin-password"
+
+# Optional: NestJS Observe telemetry
+OBSERVE_APP_KEY=""
+OBSERVE_APP_SECRET=""
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+`DATABASE_URL` and `JWT_SECRET` are required for normal application startup. `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only required when seeding the initial administrator.
+
+Generate a JWT secret with one of the following, or use another secure secret generator:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### 3. Install dependencies
+
+```powershell
+corepack enable
+pnpm install
+```
+
+If your environment does not provide Corepack, install pnpm globally or through your preferred package manager, then run `pnpm install`.
+
+### 4. Apply database migrations
+
+For a local development database:
+
+```powershell
+pnpm exec prisma migrate dev
+```
+
+To regenerate the Prisma client after a schema change:
+
+```powershell
+pnpm exec prisma generate
+```
+
+For an existing migrated database in another environment:
+
+```powershell
+pnpm exec prisma migrate deploy
+```
+
+### 5. Seed the admin account
+
+```powershell
+pnpm exec tsx prisma/seed.ts
+```
+
+The seed creates or updates the user identified by `ADMIN_EMAIL` with the `ADMIN` role and password from `ADMIN_PASSWORD`.
+
+## Run the application
+
+Development with file watching:
+
+```powershell
+pnpm start:dev
+```
+
+Normal development start:
+
+```powershell
+pnpm start
+```
+
+Production build and run:
+
+```powershell
+pnpm build
+pnpm start:prod
+```
+
+Once running:
+
+- API root: `http://localhost:3000/api`
+- Swagger UI: `http://localhost:3000/docs`
+- Health check: `http://localhost:3000/api/health`
+
+Change `PORT` in `.env` to use another port.
+
+## API overview
+
+The application exposes prefixed routes under `/api`.
+
+| Area | Routes | Purpose |
+| --- | --- | --- |
+| Health | `GET /api/health` | Basic service health response |
+| Authentication | `/api/auth` | Registration, login, and admin account creation |
+| Orders | `/api/orders` | Create orders, inspect orders, and update order status |
+
+Most order and account operations require a bearer token:
+
+```http
+Authorization: Bearer <jwt-token>
+```
+
+The login endpoint returns the JWT used for protected routes. Swagger documents the available DTOs and can authorize requests with the bearer token.
+
+## Development workflow
+
+### Format and lint
+
+```powershell
+pnpm format
+pnpm lint
+```
+
+Formatting writes changes into `src/**/*.ts` and `test/**/*.ts`. Linting checks source and test TypeScript without modifying it.
+
+### Build
+
+```powershell
+pnpm build
+```
+
+The compiled application is written to `dist/`.
+
+### Tests
+
+Run unit tests:
+
+```powershell
+pnpm test
+```
+
+Watch unit tests:
+
+```powershell
+pnpm test:watch
+```
+
+Run end-to-end tests:
+
+```powershell
+pnpm test:e2e
+```
+
+Run coverage:
+
+```powershell
+pnpm test:cov
+```
+
+### Test the phase 2 flow
+
+```powershell
+pnpm test:phase2
+```
+
+This script requires `DATABASE_URL` and is intended as a focused integration check for the current phase of the order flow.
+
+## Project structure
+
+```text
+src/
+  auth/                 Registration, login, JWT strategy, and roles
+  common/               Guards, decorators, filters, and shared DTOs
+  dispatch/             Dispatch implementation
+  eval/                 Evaluation and actor setup
+  health/               Health endpoint
+  infrastructure/
+    database/           Prisma service and module
+    queues/             Queue infrastructure
+    redis/              Redis infrastructure
+  jobs/                 Dispatch and offer timeout workers
+  orders/               Order service, controller, DTOs, and state machine
+  payments/             Payment domain
+  restaurants/          Restaurant domain
+  riders/               Rider domain
+  support/              Shared support code
+  tracking/             Location tracking domain
+  users/                User domain
+  main.ts               Application bootstrap
+  app.module.ts         Root module and service wiring
+
+prisma/
+  schema.prisma         Database models and enums
+  migrations/           Versioned database migrations
+  seed.ts               Initial admin seed
+
+test/                   End-to-end tests
+```
+
+TypeScript imports in source use `.js` extensions because this project uses ES modules. Keep relative imports in the existing NestJS style, for example `import { AppService } from './app.service.js'`.
+
+## Database changes
+
+1. Edit `prisma/schema.prisma`.
+2. Create a migration:
+
+   ```powershell
+   pnpm exec prisma migrate dev --name describe_the_change
+   ```
+
+3. Inspect `prisma/migrations/` and confirm the generated SQL.
+4. Run tests against the migrated local database.
+5. In deployment, apply migrations with `pnpm exec prisma migrate deploy`.
+
+Do not edit a migration file after it has been applied to shared environments unless the team has a deliberate migration repair process.
+
+## Troubleshooting
+
+### Port 5432 or 6379 is already in use
+
+Stop the conflicting local service or change the host port mapping in `docker-compose.yml`. Update `DATABASE_URL` if PostgreSQL's host port changes.
+
+### `DATABASE_URL must be set`
+
+Verify that `.env` exists in the project root and that `DATABASE_URL` is set. Restart the application after changing `.env`.
+
+### Prisma cannot connect
+
+Confirm the containers are running:
+
+```powershell
+docker compose ps
+```
+
+Then verify that the migration and application use the same database URL:
+
+```powershell
+pnpm exec prisma migrate status
+```
+
+### JWT authentication fails
+
+Set a non-empty `JWT_SECRET` and restart the server. Tokens signed by one secret will not validate after the secret is changed.
+
+### Reset local infrastructure
+
+```powershell
+docker compose down -v
+docker compose up -d
+pnpm exec prisma migrate dev
+pnpm exec tsx prisma/seed.ts
+```
+
+This deletes all local PostgreSQL and Redis data.
 
 ## Observability
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+This project includes NestJS Observe integration. It is disabled until `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are set.
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+Link the project interactively:
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
+```powershell
+npx @nestjs/observe link
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Approve the code printed by the command in the NestJS Observe browser flow. In production, set the key pair through the deployment environment instead of committing secrets.

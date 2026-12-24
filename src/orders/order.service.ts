@@ -98,6 +98,13 @@ export class OrdersService {
             status: 'PENDING_PAYMENT',
             totalAmount: centsToDecimal(totalCents),
             items: { create: lineItems },
+            payments: {
+              create: {
+                amount: centsToDecimal(totalCents),
+                status: 'PENDING',
+                provider: 'STRIPE',
+              },
+            },
           },
           include: {
             items: true,
