@@ -11,10 +11,14 @@ import { CreateOrderDto } from './dto/create-order.dto.js';
 import { OrderStatus, Role } from '../generated/prisma/enums.js';
 import { isValidTransition } from './orders-state-machine.js';
 import { authorizeOrderTransition } from './order-permissions.js';
+import { DispatchQueueService } from '../infrastructure/queues/dispatch.queue.js';
 
 @Injectable()
 export class OrdersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly dispatchQueue: DispatchQueueService,
+  ) {}
 
   async createOrder(userId: string, key: string, dto: CreateOrderDto) {
     if (!key) {
@@ -208,7 +212,7 @@ export class OrdersService {
     nextStatus: OrderStatus,
     user: { sub: string; role: Role },
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const updatedOrder = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { id: orderId },
         include: {
@@ -293,6 +297,12 @@ export class OrdersService {
         where: { id: orderId },
       });
     });
+
+    if (nextStatus === OrderStatus.READY && updatedOrder) {
+      await this.dispatchQueue.enqueueDispatch(updatedOrder.id);
+    }
+
+    return updatedOrder;
   }
 }
 

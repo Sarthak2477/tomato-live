@@ -1,5 +1,5 @@
 
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { RedisService } from '../infrastructure/redis/redis.service.js';
 
 interface AvailableRider {
@@ -11,6 +11,7 @@ interface AvailableRider {
 @Injectable()
 export class RiderSearchService {
   constructor(
+    @Inject(RedisService)
     private readonly redis: RedisService,
   ) {}
 
@@ -18,108 +19,104 @@ export class RiderSearchService {
     lat: number,
     lng: number,
   ): Promise<AvailableRider[]> {
-    const now = Math.floor(Date.now() / 1000);
-    const cutoff = now - 60;
-
-    // Widen the search only if no available rider
-    // is found at the current radius.
     const radii = [1, 2, 5, 10, 20];
 
     for (const radius of radii) {
-      // GEOSEARCH returns riders in nearest-first order.
-      const riderIds = (await this.redis.client.geosearch(
-        'riders:locations',
-        'FROMLONLAT',
-        lng,
+      const available = await this.findNearestAtRadius(
         lat,
-        'BYRADIUS',
+        lng,
         radius,
-        'km',
-        'ASC',
-        'COUNT',
-        100,
-      )) as string[];
+      );
 
-      if (riderIds.length === 0) {
-        continue;
-      }
-
-      // Fetch freshness and capacity data in one pipeline.
-      const pipeline = this.redis.client.pipeline();
-
-      for (const riderId of riderIds) {
-        pipeline.zscore(
-          'riders:last_seen',
-          riderId,
-        );
-
-        pipeline.hmget(
-          `rider:${riderId}:state`,
-          'load',
-          'capacity',
-        );
-      }
-
-      const results = await pipeline.exec();
-
-      if (!results) continue;
-
-      const available: AvailableRider[] = [];
-
-      for (let i = 0; i < riderIds.length; i++) {
-        const lastSeenResult = results[i * 2];
-        const stateResult = results[i * 2 + 1];
-
-        const lastSeen = Number(lastSeenResult[1]);
-
-        // Drop missing or stale riders.
-        if (
-          lastSeenResult[0] ||
-          !Number.isFinite(lastSeen) ||
-          lastSeen <= 0 ||
-          lastSeen < cutoff
-        ) {
-          continue;
-        }
-
-        const state = stateResult[1] as
-          | [string | null, string | null]
-          | null;
-
-        if (!state || state.length !== 2) {
-          continue;
-        }
-
-        const load = Number(state[0]);
-        const capacity = Number(state[1]);
-
-        // Ignore incomplete or invalid state.
-        if (
-          !Number.isInteger(load) ||
-          !Number.isInteger(capacity) ||
-          load < 0 ||
-          capacity <= 0
-        ) {
-          continue;
-        }
-
-        // Only riders with free capacity are available.
-        if (load < capacity) {
-          available.push({
-            riderId: riderIds[i],
-            load,
-            capacity,
-          });
-        }
-      }
-
-      // GEOSEARCH already sorted the riders by distance.
-      // Preserve that ordering.
       if (available.length > 0) {
         return available;
       }
     }
 
     return [];
+  }
+
+  async findNearestAtRadius(
+    lat: number,
+    lng: number,
+    radius: number,
+    triedRiderIds: string[] = [],
+  ): Promise<AvailableRider[]> {
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - 60;
+
+    // GEOSEARCH returns rider IDs nearest-first; skip riders already offered
+    // this order during the current dispatch round.
+    const nearbyRiderIds = (await this.redis.client.geosearch(
+      'riders:locations',
+      'FROMLONLAT',
+      lng,
+      lat,
+      'BYRADIUS',
+      radius,
+      'km',
+      'ASC',
+      'COUNT',
+      100,
+    )) as string[];
+    const tried = new Set(triedRiderIds);
+    const riderIds = nearbyRiderIds.filter(
+      (riderId) => !tried.has(riderId),
+    );
+
+    if (riderIds.length === 0) {
+      return [];
+    }
+
+    const pipeline = this.redis.client.pipeline();
+
+    for (const riderId of riderIds) {
+      pipeline.zscore('riders:last_seen', riderId);
+      pipeline.hmget(`rider:${riderId}:state`, 'load', 'capacity');
+    }
+
+    const results = await pipeline.exec();
+    if (!results) return [];
+
+    const available: AvailableRider[] = [];
+
+    for (let index = 0; index < riderIds.length; index++) {
+      const lastSeenResult = results[index * 2];
+      const stateResult = results[index * 2 + 1];
+
+      if (!lastSeenResult || !stateResult || lastSeenResult[0] || stateResult[0]) {
+        continue;
+      }
+
+      const lastSeen = Number(lastSeenResult[1]);
+      if (
+        !Number.isFinite(lastSeen) ||
+        lastSeen <= 0 ||
+        lastSeen < cutoff
+      ) {
+        continue;
+      }
+
+      const state = stateResult[1] as
+        | [string | null, string | null]
+        | null;
+      if (!state || state.length !== 2) continue;
+
+      const load = Number(state[0]);
+      const capacity = Number(state[1]);
+      if (
+        !Number.isInteger(load) ||
+        !Number.isInteger(capacity) ||
+        load < 0 ||
+        capacity <= 0 ||
+        load >= capacity
+      ) {
+        continue;
+      }
+
+      available.push({ riderId: riderIds[index], load, capacity });
+    }
+
+    return available;
   }
 }

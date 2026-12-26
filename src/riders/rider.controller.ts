@@ -2,6 +2,9 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   Req,
@@ -14,12 +17,14 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { PrismaService } from '../infrastructure/database/prisma.service.js';
 import { UpdateLocationDto } from './dto/update-location.dto.js';
 import { RiderLocationService } from './rider.service.js';
+import { DispatchService } from '../dispatch/dispatch.service.js';
 
 @Controller('riders')
 export class RidersController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly locationService: RiderLocationService,
+    private readonly dispatchService: DispatchService,
   ) {}
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -42,5 +47,31 @@ export class RidersController {
     }
 
     return this.locationService.updateLocation(riderId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('RIDER')
+  @Get(':id/offers')
+  async getOffers(
+    @Param('id') riderId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.dispatchService.getRiderOffers(riderId, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('RIDER')
+  @Post(':id/offers/:offerId/accept')
+  @HttpCode(HttpStatus.OK)
+  async acceptOffer(
+    @Param('id') riderId: string,
+    @Param('offerId') offerId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.dispatchService.acceptOffer(
+      riderId,
+      offerId,
+      req.user.id,
+    );
   }
 }

@@ -162,17 +162,20 @@ model Product {
 // ==========================================
 
 model Order {
-  id           String      @id @default(uuid())
-  customerId   String
-  restaurantId String
-  status       OrderStatus @default(PENDING_PAYMENT)
-  totalAmount  Decimal     @db.Decimal(10, 2)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id               String      @id @default(uuid())
+  customerId       String
+  restaurantId     String
+  status           OrderStatus @default(PENDING_PAYMENT)
+  totalAmount      Decimal     @db.Decimal(10, 2)
+  deliveryLat      Float?
+  deliveryLng      Float?
+  estimatedReadyAt DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   customer   Customer   @relation(fields: [customerId], references: [id])
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
-
+  dispatchRound  Int @default(1)
   items          OrderItem[]
   events         OrderEvent[]
   payments       Payment[]
@@ -252,6 +255,7 @@ model RiderOffer {
   id        String      @id @default(uuid())
   orderId   String
   riderId   String
+  round     Int         @default(1)
   status    OfferStatus @default(PENDING)
   expiresAt DateTime
   createdAt DateTime    @default(now())

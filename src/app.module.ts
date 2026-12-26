@@ -11,6 +11,7 @@ import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payment.module.js';
 import { RidersModule } from './riders/riders.module.js';
 import { QueuesModule } from './infrastructure/queues/queues.module.js';
+import { DispatchModule } from './dispatch/dispatch.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -25,6 +26,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PaymentsModule,
     QueuesModule,
     RidersModule,
+    DispatchModule,
   ],
   controllers: [AppController],
   providers: [AppService],

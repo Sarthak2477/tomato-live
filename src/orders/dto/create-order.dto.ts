@@ -2,9 +2,10 @@
 import {
   IsArray,
   IsInt,
-  IsNotEmpty,
-  IsString,
+  IsNumber,
+  IsOptional,
   IsUUID,
+  Max,
   Min,
   ValidateNested,
   ArrayMinSize,
@@ -29,4 +30,16 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  deliveryLat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  deliveryLng?: number;
 }
