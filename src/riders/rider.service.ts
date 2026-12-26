@@ -1,13 +1,51 @@
 
 import { Injectable } from '@nestjs/common';
 import { RedisService } from '../infrastructure/redis/redis.service.js';
+import { TrackingLocationService } from '../tracking/tracking-location.service.js';
+import type { RiderLocation } from '../tracking/tracking.types.js';
 import { UpdateLocationDto } from './dto/update-location.dto.js';
 
 @Injectable()
 export class RiderLocationService {
   constructor(
     private readonly redis: RedisService,
+    private readonly trackingLocation: TrackingLocationService,
   ) {}
+
+  async getLocation(riderId: string): Promise<RiderLocation | null> {
+    const [coords, lastSeenScore] = await Promise.all([
+      this.redis.client.hmget(`rider:${riderId}:state`, 'lat', 'lng'),
+      this.redis.client.zscore('riders:last_seen', riderId),
+    ]);
+
+    const [latStr, lngStr] = coords;
+    if (!latStr || !lngStr || !lastSeenScore) {
+      return null;
+    }
+
+    const lat = Number(latStr);
+    const lng = Number(lngStr);
+    const lastSeenSec = Number(lastSeenScore);
+
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      !Number.isFinite(lastSeenSec)
+    ) {
+      return null;
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (nowSec - lastSeenSec > 60) {
+      return null;
+    }
+
+    return {
+      lat,
+      lng,
+      updatedAt: new Date(lastSeenSec * 1000).toISOString(),
+    };
+  }
 
   async updateLocation(
     riderId: string,
@@ -55,6 +93,12 @@ export class RiderLocationService {
         throw error;
       }
     }
+
+    await this.trackingLocation.publishRiderLocation(
+      riderId,
+      dto.lat,
+      dto.lng,
+    );
 
     return {
       success: true,

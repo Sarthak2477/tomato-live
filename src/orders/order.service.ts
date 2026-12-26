@@ -12,12 +12,14 @@ import { OrderStatus, Role } from '../generated/prisma/enums.js';
 import { isValidTransition } from './orders-state-machine.js';
 import { authorizeOrderTransition } from './order-permissions.js';
 import { DispatchQueueService } from '../infrastructure/queues/dispatch.queue.js';
+import { TrackingPublisher } from '../tracking/tracking.publisher.js';
 
 @Injectable()
 export class OrdersService {
   constructor(
     private prisma: PrismaService,
     private readonly dispatchQueue: DispatchQueueService,
+    private readonly trackingPublisher: TrackingPublisher,
   ) {}
 
   async createOrder(userId: string, key: string, dto: CreateOrderDto) {
@@ -101,6 +103,8 @@ export class OrdersService {
             restaurantId: dto.restaurantId,
             status: 'PENDING_PAYMENT',
             totalAmount: centsToDecimal(totalCents),
+            deliveryLat: dto.deliveryLat,
+            deliveryLng: dto.deliveryLng,
             items: { create: lineItems },
             payments: {
               create: {
@@ -211,8 +215,9 @@ export class OrdersService {
     orderId: string,
     nextStatus: OrderStatus,
     user: { sub: string; role: Role },
+    estimatedPrepMinutes?: number,
   ) {
-    const updatedOrder = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { id: orderId },
         include: {
@@ -274,6 +279,13 @@ export class OrdersService {
         },
         data: {
           status: nextStatus,
+          ...(estimatedPrepMinutes !== undefined
+            ? {
+                estimatedReadyAt: new Date(
+                  Date.now() + estimatedPrepMinutes * 60_000,
+                ),
+              }
+            : {}),
         },
       });
 
@@ -293,16 +305,31 @@ export class OrdersService {
         },
       });
 
-      return tx.order.findUnique({
+      const updatedOrder = await tx.order.findUnique({
         where: { id: orderId },
       });
+
+      return {
+        previousStatus: currentStatus,
+        updatedOrder,
+      };
     });
 
-    if (nextStatus === OrderStatus.READY && updatedOrder) {
-      await this.dispatchQueue.enqueueDispatch(updatedOrder.id);
+    if (
+      result.updatedOrder &&
+      result.previousStatus !== result.updatedOrder.status
+    ) {
+      await this.trackingPublisher.publishStatus(
+        orderId,
+        result.updatedOrder.status,
+      );
     }
 
-    return updatedOrder;
+    if (nextStatus === OrderStatus.READY && result.updatedOrder) {
+      await this.dispatchQueue.enqueueDispatch(result.updatedOrder.id);
+    }
+
+    return result.updatedOrder;
   }
 }
 

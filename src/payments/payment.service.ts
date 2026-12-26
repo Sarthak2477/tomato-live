@@ -8,11 +8,13 @@ import {
 import { PrismaService } from '../infrastructure/database/prisma.service.js';
 import { PaymentWebhookDto } from './dto/payment-webhook.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { TrackingPublisher } from '../tracking/tracking.publisher.js';
 
 @Injectable()
 export class PaymentsService {
     constructor(
         private readonly prisma: PrismaService,
+        private readonly trackingPublisher: TrackingPublisher,
     ) { }
 
     async processWebhook(dto: PaymentWebhookDto) {
@@ -20,7 +22,7 @@ export class PaymentsService {
         const provider = 'STRIPE';
 
         try {
-            return await this.prisma.$transaction(async (tx) => {
+            const result = await this.prisma.$transaction(async (tx) => {
 
                 // 1. Record the webhook event.
                 const webhookEvent = await tx.webhookEvent.create({
@@ -139,6 +141,13 @@ export class PaymentsService {
                     order_status: 'PLACED',
                 };
             });
+
+            await this.trackingPublisher.publishStatus(
+                result.order_id,
+                result.order_status,
+            );
+
+            return result;
 
         } catch (error) {
 

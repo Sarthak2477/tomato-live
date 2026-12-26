@@ -46,8 +46,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
         }
       }
     } else {
+      const sanitizedUrl = request.url.replace(
+        /([?&]access_token=)[^&]*/gi,
+        '$1[REDACTED]',
+      );
       this.logger.error(
-        `Unhandled exception on ${request.method} ${request.url}`,
+        `Unhandled exception on ${request.method} ${sanitizedUrl}`,
         exception instanceof Error ? exception.stack : undefined,
       );
     }

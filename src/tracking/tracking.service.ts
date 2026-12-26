@@ -6,7 +6,7 @@ import {
 import { PrismaService } from '../infrastructure/database/prisma.service.js';
 import { RiderLocationService } from '../riders/rider.service.js';
 import { EtaService } from './eta.service.js';
-import { TrackingPublisher } from './tracking.publisher.js';
+import { TrackingLocationService } from './tracking-location.service.js';
 import type { EtaResult, TrackingEvent } from './tracking.types.js';
 
 @Injectable()
@@ -15,7 +15,7 @@ export class TrackingService {
     private readonly prisma: PrismaService,
     private readonly etaService: EtaService,
     private readonly riderLocation: RiderLocationService,
-    private readonly trackingPublisher: TrackingPublisher,
+    private readonly trackingLocation: TrackingLocationService,
   ) {}
 
   async assertCanTrack(orderId: string, customerUserId: string): Promise<void> {
@@ -130,64 +130,6 @@ export class TrackingService {
     lat: number,
     lng: number,
   ): Promise<void> {
-    const assignments = await this.prisma.assignment.findMany({
-      where: {
-        riderId,
-        status: 'ACTIVE',
-        order: {
-          status: {
-            in: ['ACCEPTED', 'PICKED_UP'],
-          },
-        },
-      },
-      include: {
-        order: {
-          include: {
-            restaurant: {
-              select: { latitude: true, longitude: true },
-            },
-          },
-        },
-      },
-    });
-
-    for (const assignment of assignments) {
-      const order = assignment.order;
-      const isPickedUp = order.status === 'PICKED_UP';
-      const remainingPrepMinutes = order.estimatedReadyAt
-        ? Math.max(0, (order.estimatedReadyAt.getTime() - Date.now()) / 60_000)
-        : 0;
-
-      const eta: EtaResult =
-        order.deliveryLat != null &&
-        order.deliveryLng != null &&
-        order.restaurant.latitude != null &&
-        order.restaurant.longitude != null
-          ? this.etaService.calculate({
-              rider: { lat, lng },
-              restaurant: {
-                lat: order.restaurant.latitude,
-                lng: order.restaurant.longitude,
-              },
-              customer: {
-                lat: order.deliveryLat,
-                lng: order.deliveryLng,
-              },
-              remainingPrepMinutes,
-              isPickedUp,
-            })
-          : {
-              minutes: null,
-              estimatedDeliveryAt: null,
-              reason: 'COORDINATES_UNAVAILABLE',
-            };
-
-      await this.trackingPublisher.publishLocation(
-        order.id,
-        lat,
-        lng,
-        eta as unknown as Record<string, unknown>,
-      );
-    }
+    await this.trackingLocation.publishRiderLocation(riderId, lat, lng);
   }
 }

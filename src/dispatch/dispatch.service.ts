@@ -8,12 +8,14 @@ import {
 } from '@nestjs/common';
 
 import { PrismaService } from '../infrastructure/database/prisma.service.js';
+import { TrackingPublisher } from '../tracking/tracking.publisher.js';
 
 @Injectable()
 export class DispatchService {
   constructor(
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
+    private readonly trackingPublisher: TrackingPublisher,
   ) {}
 
   async getOrderForDispatch(orderId: string) {
@@ -130,7 +132,7 @@ export class DispatchService {
       throw new ForbiddenException('Cannot accept offers for another rider');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const initialOffer = await tx.riderOffer.findUnique({
         where: { id: offerId },
         select: { orderId: true, riderId: true },
@@ -264,6 +266,13 @@ export class DispatchService {
         status: 'ACCEPTED',
       };
     });
+
+    await this.trackingPublisher.publishStatus(
+      result.order_id,
+      result.status,
+    );
+
+    return result;
   }
 
   async createOffer(
@@ -271,7 +280,7 @@ export class DispatchService {
     riderId: string,
     round: number,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       // 1. Lock the order row.
       const orders = await tx.$queryRaw<
         { id: string; status: string }[]
@@ -373,6 +382,8 @@ export class DispatchService {
 
       return offer;
     });
+
+    return result;
   }
 
   
