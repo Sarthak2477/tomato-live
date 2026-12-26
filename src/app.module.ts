@@ -9,6 +9,8 @@ import { AuthModule } from './auth/auth.module.js';
 import { EvalModule } from './eval/eval.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payment.module.js';
+import { RidersModule } from './riders/riders.module.js';
+import { QueuesModule } from './infrastructure/queues/queues.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -21,6 +23,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     EvalModule,
     OrdersModule,
     PaymentsModule,
+    QueuesModule,
+    RidersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -32,7 +32,7 @@ This starts:
 | Service | Connection | Docker container |
 | --- | --- | --- |
 | PostgreSQL | `localhost:5432` | `tomato-postgres` |
-| Redis | `localhost:6379` | `tomato-redis` |
+| Redis | `localhost:6380` (host) / `6379` (container) | `tomato-redis` |
 
 PostgreSQL credentials from `docker-compose.yml`:
 
@@ -58,6 +58,8 @@ Create `.env` in the project root:
 
 ```dotenv
 DATABASE_URL="postgresql://tomato:tomato_dev@localhost:5432/tomato_live?schema=public"
+REDIS_HOST="127.0.0.1"
+REDIS_PORT=6380
 JWT_SECRET="replace-with-a-long-random-secret"
 PORT=3000
 
@@ -266,9 +268,9 @@ Do not edit a migration file after it has been applied to shared environments un
 
 ## Troubleshooting
 
-### Port 5432 or 6379 is already in use
+### Port 5432 or 6380 is already in use
 
-Stop the conflicting local service or change the host port mapping in `docker-compose.yml`. Update `DATABASE_URL` if PostgreSQL's host port changes.
+Stop the conflicting local service or change the host port mapping in `docker-compose.yml`. Update `DATABASE_URL` if PostgreSQL's host port changes, or `REDIS_PORT` if Redis's host port changes.
 
 ### `DATABASE_URL must be set`
 
