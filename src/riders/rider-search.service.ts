@@ -2,10 +2,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RedisService } from '../infrastructure/redis/redis.service.js';
 
-interface AvailableRider {
+export interface AvailableRider {
   riderId: string;
   load: number;
   capacity: number;
+  distanceKm?: number;
 }
 
 @Injectable()
@@ -45,9 +46,9 @@ export class RiderSearchService {
     const now = Math.floor(Date.now() / 1000);
     const cutoff = now - 60;
 
-    // GEOSEARCH returns rider IDs nearest-first; skip riders already offered
+    // GEOSEARCH returns rider IDs nearest-first with distances; skip riders already offered
     // this order during the current dispatch round.
-    const nearbyRiderIds = (await this.redis.client.geosearch(
+    const rawNearby = (await this.redis.client.geosearch(
       'riders:locations',
       'FROMLONLAT',
       lng,
@@ -58,11 +59,18 @@ export class RiderSearchService {
       'ASC',
       'COUNT',
       100,
-    )) as string[];
+      'WITHDIST',
+    )) as [string, string][];
+
     const tried = new Set(triedRiderIds);
-    const riderIds = nearbyRiderIds.filter(
-      (riderId) => !tried.has(riderId),
-    );
+    const nearbyWithDist = rawNearby
+      .map(([riderId, distStr]) => ({
+        riderId,
+        distanceKm: Number(distStr),
+      }))
+      .filter((entry) => !tried.has(entry.riderId));
+
+    const riderIds = nearbyWithDist.map((entry) => entry.riderId);
 
     if (riderIds.length === 0) {
       return [];
@@ -114,7 +122,12 @@ export class RiderSearchService {
         continue;
       }
 
-      available.push({ riderId: riderIds[index], load, capacity });
+      available.push({
+        riderId: riderIds[index],
+        load,
+        capacity,
+        distanceKm: nearbyWithDist[index].distanceKm,
+      });
     }
 
     return available;

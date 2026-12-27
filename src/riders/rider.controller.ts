@@ -17,6 +17,7 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { PrismaService } from '../infrastructure/database/prisma.service.js';
 import { UpdateLocationDto } from './dto/update-location.dto.js';
 import { RiderLocationService } from './rider.service.js';
+import { BatchingService } from '../dispatch/batching.service.js';
 import { DispatchService } from '../dispatch/dispatch.service.js';
 
 @Controller('riders')
@@ -25,6 +26,7 @@ export class RidersController {
     private readonly prisma: PrismaService,
     private readonly locationService: RiderLocationService,
     private readonly dispatchService: DispatchService,
+    private readonly batchingService: BatchingService,
   ) {}
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -73,5 +75,36 @@ export class RidersController {
       offerId,
       req.user.id,
     );
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('RIDER')
+  @Get(':id/route')
+  async getRoute(
+    @Param('id') riderId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    const rider = await this.prisma.rider.findUnique({
+      where: { id: riderId },
+      select: { userId: true },
+    });
+
+    if (!rider || rider.userId !== req.user.id) {
+      throw new ForbiddenException(
+        'You can only view your own delivery route',
+      );
+    }
+
+    const location = await this.locationService.getLocation(riderId);
+    const stops = await this.batchingService.getRiderRoute(
+      riderId,
+      location ? { lat: location.lat, lng: location.lng } : null,
+    );
+
+    return {
+      riderId,
+      currentLocation: location,
+      stops,
+    };
   }
 }

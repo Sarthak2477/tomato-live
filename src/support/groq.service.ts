@@ -5,9 +5,10 @@ import Groq from 'groq-sdk';
 export class GroqService implements OnModuleInit {
   private readonly logger = new Logger(GroqService.name);
   private client: Groq | null = null;
-  private readonly model = process.env.OPENAI_MODEL || 'openai/gpt-oss-20b';
+  private model = 'openai/gpt-oss-20b';
 
   onModuleInit(): void {
+    this.model = process.env.OPENAI_MODEL || 'openai/gpt-oss-20b';
     const apiKey = process.env.GROQ_API_KEY;
 
     if (!apiKey) {
@@ -36,7 +37,7 @@ export class GroqService implements OnModuleInit {
       const completion = await this.client.chat.completions.create({
         model: this.model,
         temperature: 0.2,
-        max_completion_tokens: 180,
+        max_completion_tokens: 800,
         messages: [
           {
             role: 'system',
@@ -66,7 +67,16 @@ STRICT RULES:
         ],
       });
 
-      return completion.choices[0]?.message?.content?.trim() || null;
+      const choice = completion.choices[0];
+      const content = choice?.message?.content?.trim() || null;
+
+      if (!content) {
+        this.logger.warn(
+          `Groq returned empty content (model=${this.model}, finish_reason=${choice?.finish_reason ?? 'unknown'})`,
+        );
+      }
+
+      return content;
     } catch (error) {
       this.logger.warn(
         `Groq explanation failed: ${

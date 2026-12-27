@@ -316,3 +316,41 @@ npx @nestjs/observe link
 ```
 
 Approve the code printed by the command in the NestJS Observe browser flow. In production, set the key pair through the deployment environment instead of committing secrets.
+
+## Bonus Features (Phase 8)
+
+### 1. Rate Limiting
+
+Global rate limiting is configured with `@nestjs/throttler` (`ThrottlerModule` + `ThrottlerGuard`):
+
+- **Default global limit**: `2000` requests per `60` seconds (configurable via `THROTTLE_TTL_MS` and `THROTTLE_LIMIT`), high enough to pass the 300-order dispatch load test (`pnpm run test:dispatch:load`).
+- **AI Support chat (`POST /api/support/chat`)**: tighter limit of `60` requests per `60` seconds.
+- **Exempted routes**: `GET /api/health` and SSE `GET /api/orders/:id/track` use `@SkipThrottle()`.
+
+To verify rate limiting, send rapid requests to `POST /api/support/chat` (over 60/min) or set `THROTTLE_LIMIT=5` in `.env` and observe `429 Too Many Requests` with `X-RateLimit-*` headers.
+
+### 2. Order Batching & Stop Ordering
+
+When dispatching a `READY` order, `BatchingService` scores nearby candidate riders:
+
+- Riders with **1 active order** whose restaurant pickup is within `2.0 km` (`BATCH_MAX_PICKUP_KM`) and customer drop is within `3.0 km` (`BATCH_MAX_DROP_KM`) receive a priority bonus so they are favoured for batching.
+- Multi-order stops are ordered greedily by nearest unlocked stop (enforcing `PICKUP` before `DROP`).
+
+To see the ordered stops for a rider:
+
+```powershell
+curl.exe -H "Authorization: Bearer <RIDER_JWT>" "http://localhost:3000/api/riders/<RIDER_ID>/route"
+```
+
+### 3. Surge-Aware Assignment
+
+`SurgeService` computes the local demand-to-supply ratio within `5 km` of the restaurant (`unassigned active orders / available riders`):
+
+- `NORMAL` (`1.0x`), `MODERATE` (`1.25x` at ratio ≥ 1.0), `HIGH` (`1.5x` at ratio ≥ 2.0), `EXTREME` (`2.0x` at ratio ≥ 3.0).
+- During surge (`multiplier > 1.0`), `DispatchWorker` widens its initial search radii (`[2, 5, 10, 20, 30]` km), scales the batching bonus by the surge multiplier, and favours riders with higher remaining capacity.
+
+To inspect live surge status around coordinates:
+
+```powershell
+curl.exe "http://localhost:3000/api/dispatch/surge?lat=19.9975&lng=73.7898"
+```

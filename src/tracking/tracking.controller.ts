@@ -7,6 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { interval, Observable, Subscription } from 'rxjs';
 import { TrackingSseGuard } from './tracking-sse.guard.js';
 import { TrackingGateway } from './tracking.gateway.js';
@@ -22,6 +23,7 @@ export class TrackingController {
   ) {}
 
   @Sse(':id/track')
+  @SkipThrottle()
   @UseGuards(TrackingSseGuard)
   async track(
     @Param('id') orderId: string,

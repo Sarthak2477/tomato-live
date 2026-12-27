@@ -56,6 +56,8 @@ export class DispatchService {
       id: order.id,
       status: order.status,
       dispatchRound: order.dispatchRound,
+      deliveryLat: order.deliveryLat,
+      deliveryLng: order.deliveryLng,
       restaurant: {
         lat: order.restaurant.latitude,
         lng: order.restaurant.longitude,

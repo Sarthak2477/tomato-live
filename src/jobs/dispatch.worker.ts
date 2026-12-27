@@ -6,7 +6,9 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 
+import { BatchingService } from '../dispatch/batching.service.js';
 import { DispatchService } from '../dispatch/dispatch.service.js';
+import { SurgeService } from '../dispatch/surge.service.js';
 import { RiderSearchService } from '../riders/rider-search.service.js';
 import { DispatchQueueService } from '../infrastructure/queues/dispatch.queue.js';
 
@@ -23,6 +25,10 @@ export class DispatchWorker
     private readonly riderSearch: RiderSearchService,
     @Inject(DispatchQueueService)
     private readonly queue: DispatchQueueService,
+    @Inject(BatchingService)
+    private readonly batchingService: BatchingService,
+    @Inject(SurgeService)
+    private readonly surgeService: SurgeService,
   ) {}
 
   onModuleInit() {
@@ -62,14 +68,31 @@ export class DispatchWorker
       round,
     );
 
-    const radii = [1, 2, 5, 10, 20];
+    const surge = await this.surgeService.getSurgeInfo(
+      order.restaurant.lat,
+      order.restaurant.lng,
+    );
+
+    const radii =
+      surge.multiplier > 1.0 ? [2, 5, 10, 20, 30] : [1, 2, 5, 10, 20];
 
     for (const radius of radii) {
-      const candidates = await this.riderSearch.findNearestAtRadius(
+      const rawCandidates = await this.riderSearch.findNearestAtRadius(
         order.restaurant.lat,
         order.restaurant.lng,
         radius,
         tried,
+      );
+
+      const candidates = await this.batchingService.rankCandidates(
+        {
+          id: order.id,
+          restaurant: order.restaurant,
+          deliveryLat: order.deliveryLat,
+          deliveryLng: order.deliveryLng,
+        },
+        rawCandidates,
+        surge.multiplier,
       );
 
       for (const rider of candidates) {
