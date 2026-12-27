@@ -25,4 +25,18 @@ export class SupportController {
       dto.message,
     );
   }
+
+  @Post('ask')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async ask(
+    @Req() req: { user: { sub: string } },
+    @Body() dto: SupportChatDto,
+  ) {
+    const customerUserId = req.user.sub;
+    return this.supportService.answerCustomer(
+      customerUserId,
+      dto.orderId,
+      dto.message,
+    );
+  }
 }

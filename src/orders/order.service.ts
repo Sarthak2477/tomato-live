@@ -135,7 +135,10 @@ export class OrdersService {
           },
         });
 
-        return order;
+        return {
+          ...order,
+          total: Number(order.totalAmount),
+        };
       });
     } catch (error) {
       // Concurrent requests with the same key
@@ -164,7 +167,12 @@ export class OrdersService {
           );
         }
 
-        return existing.order;
+        return existing.order
+          ? {
+              ...existing.order,
+              total: Number(existing.order.totalAmount),
+            }
+          : null;
       }
 
       throw error;
@@ -209,7 +217,10 @@ export class OrdersService {
       restaurant: _restaurant,
       ...orderResponse
     } = order;
-    return orderResponse;
+    return {
+      ...orderResponse,
+      total: Number(orderResponse.totalAmount),
+    };
   }
   async updateStatus(
     orderId: string,
@@ -329,7 +340,12 @@ export class OrdersService {
       await this.dispatchQueue.enqueueDispatch(result.updatedOrder.id);
     }
 
-    return result.updatedOrder;
+    return result.updatedOrder
+      ? {
+          ...result.updatedOrder,
+          total: Number(result.updatedOrder.totalAmount),
+        }
+      : null;
   }
 }
 
