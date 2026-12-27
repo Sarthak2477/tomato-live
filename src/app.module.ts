@@ -13,6 +13,7 @@ import { RidersModule } from './riders/riders.module.js';
 import { QueuesModule } from './infrastructure/queues/queues.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
+import { SupportModule } from './support/support.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -29,6 +30,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     RidersModule,
     DispatchModule,
     TrackingModule,
+    SupportModule,
   ],
   controllers: [AppController],
   providers: [AppService],
