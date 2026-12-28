@@ -65,3 +65,4 @@ pids/
 !.vscode/launch.json
 !.vscode/extensions.json
 src/scripts/test-phase2.js
+INTERVIEW_WALKTHROUGH.md
